@@ -1,0 +1,94 @@
+{
+  "entities": {
+    "Program": {
+      "title": "Program",
+      "description": "Stage-filtered maternal wellness program managed in /admin",
+      "type": "object",
+      "required": ["id", "title", "stages", "basePriceInr", "billingLabel", "status"],
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "title": { "type": "string", "maxLength": 120 },
+        "shortTitle": { "type": "string", "maxLength": 60 },
+        "stages": { "type": "array", "items": { "type": "string", "enum": ["ttc", "pregnant", "postpartum"] } },
+        "billingLabel": { "type": "string", "enum": ["per month", "one-time"] },
+        "basePriceInr": { "type": "number", "minimum": 0, "maximum": 500000 },
+        "durationText": { "type": "string", "maxLength": 80 },
+        "guideRole": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["active", "paused"] },
+        "summary": { "type": "string", "maxLength": 600 },
+        "safetyLine": { "type": "string", "maxLength": 400 },
+        "updatedAt": { "type": "string" }
+      }
+    },
+    "ContentItem": {
+      "title": "ContentItem",
+      "description": "Published or draft recipe, article, or video reel",
+      "type": "object",
+      "required": ["id", "kind", "title", "stages", "status"],
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "kind": { "type": "string", "enum": ["recipe", "article", "reel"] },
+        "title": { "type": "string", "maxLength": 160 },
+        "stages": { "type": "array", "items": { "type": "string", "enum": ["ttc", "pregnant", "postpartum"] } },
+        "status": { "type": "string", "enum": ["published", "draft"] },
+        "reviewedAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      }
+    },
+    "AppConfigDoc": {
+      "title": "AppConfigDoc",
+      "description": "Global catalog, trackers, stage guides, and safety configuration documents",
+      "type": "object",
+      "required": ["schemaVersion", "updatedAt"],
+      "properties": {
+        "schemaVersion": { "type": "number" },
+        "gstRate": { "type": "number", "minimum": 0, "maximum": 0.5 },
+        "updatedAt": { "type": "string" }
+      }
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Append-only record of admin configuration changes",
+      "type": "object",
+      "required": ["actorUid", "section", "summary", "timestamp"],
+      "properties": {
+        "actorUid": { "type": "string" },
+        "section": { "type": "string", "maxLength": 80 },
+        "summary": { "type": "string", "maxLength": 240 },
+        "timestamp": { "type": "string" }
+      }
+    },
+    "UserPrivateState": {
+      "title": "UserPrivateState",
+      "description": "Private maternal check-ins and tracker records isolated per authenticated user",
+      "type": "object",
+      "required": ["ownerUid", "updatedAt"],
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      }
+    }
+  },
+  "firestore": {
+    "/config/{docId}": {
+      "schema": "AppConfigDoc",
+      "description": "Singleton docs: catalog, trackers, stages, safety"
+    },
+    "/programs/{programId}": {
+      "schema": "Program",
+      "description": "Wellness program catalog managed via /admin"
+    },
+    "/content/{contentId}": {
+      "schema": "ContentItem",
+      "description": "Recipes, articles, and reels managed via /admin"
+    },
+    "/auditLogs/{logId}": {
+      "schema": "AdminAuditLog",
+      "description": "Append-only audit trail for /admin edits"
+    },
+    "/users/{userId}": {
+      "schema": "UserPrivateState",
+      "description": "Owner-only profile, preferences, and nested check-in/tracker collections"
+    }
+  }
+}

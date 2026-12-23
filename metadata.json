@@ -1,0 +1,6 @@
+{
+  "name": "eazyPregnancy",
+  "description": "Calm, stage-aware maternal wellness app for couples trying to conceive, expectant mothers, and new moms with daily check-ins, recipes, articles, vertical video reels, and guided programs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

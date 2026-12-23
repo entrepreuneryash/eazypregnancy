@@ -1,0 +1,98 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Real RBAC enforced strictly via Firebase Auth custom claim set from GCP/Admin SDK
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.admin == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function validStagesList(list) {
+      return list is list &&
+        list.size() > 0 &&
+        list.size() <= 3 &&
+        list.hasOnly(['ttc', 'pregnant', 'postpartum']);
+    }
+
+    // Public read for live catalog config docs; admin-only writes
+    match /config/{docId} {
+      allow get: if docId in ['catalog', 'trackers', 'stages', 'safety'];
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() &&
+        docId in ['catalog', 'trackers', 'stages', 'safety'] &&
+        request.resource.data.schemaVersion is number &&
+        request.resource.data.updatedAt is string &&
+        (!('gstRate' in request.resource.data) ||
+          (request.resource.data.gstRate is number &&
+           request.resource.data.gstRate >= 0 &&
+           request.resource.data.gstRate <= 0.5));
+      allow delete: if false;
+    }
+
+    // Programs catalog: public reads active programs; admins manage all
+    match /programs/{programId} {
+      allow get, list: if resource.data.status == 'active' || isAdmin();
+      allow create, update: if isAdmin() &&
+        programId.size() <= 64 &&
+        request.resource.data.title is string &&
+        request.resource.data.title.size() > 0 &&
+        request.resource.data.title.size() <= 120 &&
+        request.resource.data.basePriceInr is number &&
+        request.resource.data.basePriceInr >= 0 &&
+        request.resource.data.basePriceInr <= 500000 &&
+        request.resource.data.billingLabel in ['per month', 'one-time'] &&
+        request.resource.data.status in ['active', 'paused'] &&
+        validStagesList(request.resource.data.stages);
+      allow delete: if isAdmin();
+    }
+
+    // Explore content: public reads published items only; drafts restricted to admins
+    match /content/{contentId} {
+      allow get, list: if resource.data.status == 'published' || isAdmin();
+      allow create, update: if isAdmin() &&
+        contentId.size() <= 64 &&
+        request.resource.data.kind in ['recipe', 'article', 'reel'] &&
+        request.resource.data.title is string &&
+        request.resource.data.title.size() > 0 &&
+        request.resource.data.title.size() <= 160 &&
+        request.resource.data.status in ['published', 'draft'] &&
+        validStagesList(request.resource.data.stages);
+      allow delete: if isAdmin();
+    }
+
+    // Append-only audit log for /admin changes (never editable/deletable from client)
+    match /auditLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() &&
+        request.resource.data.actorUid == request.auth.uid &&
+        request.resource.data.section is string &&
+        request.resource.data.section.size() <= 80 &&
+        request.resource.data.summary is string &&
+        request.resource.data.summary.size() <= 240 &&
+        request.resource.data.timestamp is string;
+      allow update, delete: if false;
+    }
+
+    // Strict PII isolation: maternal health logs belong exclusively to the authenticated owner
+    match /users/{userId} {
+      allow get, create, update, delete: if isOwner(userId);
+      allow list: if false;
+
+      match /{subcollection}/{docId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
